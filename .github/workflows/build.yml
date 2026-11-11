@@ -1,0 +1,54 @@
+name: Build resume and publish GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - resume.md
+      - build.py
+      - requirements.txt
+      - .github/workflows/build.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build-deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-noto-core libpango-1.0-0 libpangocairo-1.0-0 libgdk-pixbuf-2.0-0
+          python -m pip install -r requirements.txt
+      - name: Generate HTML and stable latest.pdf
+        run: python build.py
+      - name: Prepare public site
+        run: |
+          mkdir -p public
+          cp index.html latest.pdf .nojekyll public/
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Upload static site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+      - name: Deploy Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
